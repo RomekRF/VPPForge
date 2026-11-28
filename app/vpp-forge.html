@@ -5323,7 +5323,7 @@ function jumpToTyped(ch){
 /* a dialog is up: keys are its, not the list's behind it */
 function modalOpen(){return [...document.body.children].some(el=>el.style.zIndex==="400");}
 function refreshList(){renderTree();renderRows();renderChrome();}
-function refreshAll(){assetIdx=null;renderTree();renderRows();renderChrome();renderPreview();}
+function refreshAll(){assetIdx=null;renderTree();renderRows();renderChrome();renderPreview();refreshOpenTables();}
 
 /* ================================================================
    Preview panel + full-size lightbox
@@ -6447,6 +6447,12 @@ function tablesReady(api){
   else if(tablesSig!==tablesFilesSig())api.refresh();
   tablesSig=tablesFilesSig();
   api.focus();
+}
+/* tables left open show the files as they are now, say after a drop on them */
+function refreshOpenTables(){
+  if(!tablesOpen())return;
+  const a=tablesApi();
+  if(a&&tablesSig!==tablesFilesSig()){a.refresh();tablesSig=tablesFilesSig();}
 }
 function openTables(query){
   if(query!=null)tablesQuery=query;
