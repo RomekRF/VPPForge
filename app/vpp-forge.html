@@ -286,7 +286,7 @@ canvas.px{image-rendering:pixelated}
 .view3d{position:relative; width:100%; height:100%; min-height:200px; border:1px solid var(--border-2); border-radius:var(--r-s); overflow:hidden; background:#0d0c0b}
 .view3d canvas{display:block; width:100%; height:100%; touch-action:none; cursor:grab}
 .view3d canvas:active{cursor:grabbing}
-.v3wrap{display:flex; flex-direction:column; gap:0; height:100%}
+.v3wrap{display:flex; flex-direction:column; gap:0; height:100%; user-select:none}   /* a drag here rotates; it never selects */
 .v3wrap .viewer-bar{flex:none}
 .v3wrap .view3d{flex:1; min-height:160px}
 .hint3d{position:absolute; left:8px; bottom:6px; font:400 10px var(--mono); color:var(--text-3); pointer-events:none}
@@ -6018,6 +6018,7 @@ function render3d(body,e,big,r3opts){
   }
   const wrapOuter=document.createElement("div");
   wrapOuter.className="v3wrap";
+  wrapOuter.addEventListener("dragstart",ev=>ev.preventDefault());
   if(!big)wrapOuter.style.height="calc(100% - 0px)";
   const holder=document.createElement("div");
   holder.className="view3d";
@@ -6299,6 +6300,9 @@ function makeViewer3d(holder,model,ui){
   let mode=null,lx=0,ly=0;
   el.addEventListener("contextmenu",ev=>ev.preventDefault());
   el.addEventListener("pointerdown",ev=>{
+    /* a selection left over from elsewhere could take this drag as its own */
+    const sel=window.getSelection();
+    if(sel&&!sel.isCollapsed)sel.removeAllRanges();
     mode=(ev.button===2||ev.button===1||ev.shiftKey)?"pan":"rot";
     lx=ev.clientX;ly=ev.clientY;
     el.setPointerCapture(ev.pointerId);
@@ -7560,8 +7564,13 @@ document.addEventListener("keydown",ev=>{
 });
 window.addEventListener("beforeunload",ev=>{if(state.dirty){ev.preventDefault();ev.returnValue="";}});
 
+/* The veil is for files dragged in from outside. A drag that starts on the
+   page itself (selected text, a picture) carries no files: no veil, and no
+   drop either, so it can never navigate the window away. */
 let dragDepth=0;
+const isFileDrag=ev=>!!ev.dataTransfer&&[...ev.dataTransfer.types].includes("Files");
 document.addEventListener("dragenter",ev=>{
+  if(!isFileDrag(ev))return;
   ev.preventDefault();
   dragDepth++;
   document.body.classList.add("dragging");
@@ -7569,13 +7578,18 @@ document.addEventListener("dragenter",ev=>{
   $("veilText").textContent=state.name===null?"Drop files to begin":"Drop files";
 });
 document.addEventListener("dragleave",ev=>{
+  if(!isFileDrag(ev))return;
   ev.preventDefault();
   if(--dragDepth<=0){dragDepth=0;document.body.classList.remove("dragging");syncNoDoc();}
 });
-document.addEventListener("dragover",ev=>ev.preventDefault());
+document.addEventListener("dragover",ev=>{
+  ev.preventDefault();
+  if(!isFileDrag(ev))ev.dataTransfer.dropEffect="none";
+});
 document.addEventListener("drop",ev=>{
   ev.preventDefault();
   dragDepth=0;document.body.classList.remove("dragging");syncNoDoc();
+  if(!isFileDrag(ev))return;
   if(batchBusy()){toast("Still working · drop them again when it finishes",true);return;}
   const files=[...ev.dataTransfer.files];
   if(!files.length)return;
